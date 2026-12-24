@@ -27,7 +27,7 @@ React · TypeScript · Ant Design · Vite · CSS. Las pruebas unitarias utilizan
 Requiere Node.js 22.12 o posterior y npm.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -38,6 +38,22 @@ npm run build
 ```
 
 La demo utiliza `localStorage` para guardar cambios únicamente en el navegador.
+
+## Seguridad y calidad
+- Las versiones de las dependencias se fijan en `package-lock.json` y la instalación reproducible utiliza `npm ci`.
+- Los iconos del menú se renderizan como SVG declarativos de React, sin insertar HTML crudo.
+- Los datos locales se validan y la demo contempla guardados corruptos o inaccesibles. No introducir datos reales ni credenciales.
+
+Comprobaciones locales (24 de diciembre de 2026): Gitleaks en el historial, Semgrep en el código TypeScript y `npm audit`/Trivy en las dependencias. Se trata de un control puntual, no una certificación de seguridad. Las pruebas unitarias y la compilación comprueban además los flujos básicos y los casos de almacenamiento inválido.
+
+Para repetir la comprobación de dependencias:
+
+```bash
+npm ci
+npm audit
+npm test
+npm run build
+```
 
 ## Reconocimientos
 
