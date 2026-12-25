@@ -37,9 +37,12 @@ const str=(v:unknown)=>typeof v==='string'; const num=(v:unknown)=>typeof v==='n
 export function isProduct(v:unknown):v is Product {return isObject(v)&&['id','ref','name','category','supplier','unit','expiry'].every(k=>str(v[k]))&&['qty','min','price'].every(k=>num(v[k]));}
 export function isRecipe(v:unknown):v is Recipe {return isObject(v)&&['id','name','author','method'].every(k=>str(v[k]))&&['cost','pvp'].every(k=>num(v[k]))&&Array.isArray(v.ingredients)&&v.ingredients.every(str);}
 export function readRows<T>(key:string,legacyKey:string,seed:T[],guard:(v:unknown)=>v is T,migrate:(v:unknown,index:number)=>T|null):T[]{
- try{const saved:unknown=JSON.parse(localStorage.getItem(key)??'null');if(Array.isArray(saved)&&saved.every(guard))return saved;
- const old:unknown=JSON.parse(localStorage.getItem(legacyKey)??'null');if(Array.isArray(old)){const converted=old.map(migrate);if(converted.every((r):r is T=>r!==null))return converted;}}
- catch{ /* recover from corrupt or inaccessible storage */ } return seed.map(x=>({...x}));
+ // Read current and legacy data independently: a corrupt current entry must not hide valid older data.
+ try{const saved:unknown=JSON.parse(localStorage.getItem(key)??'null');if(Array.isArray(saved)&&saved.every(guard))return saved;}
+ catch{ /* try legacy data even when the current entry is corrupt */ }
+ try{const old:unknown=JSON.parse(localStorage.getItem(legacyKey)??'null');if(Array.isArray(old)){const converted=old.map(migrate);if(converted.every((r):r is T=>r!==null))return converted;}}
+ catch{ /* recover from corrupt or inaccessible legacy storage */ }
+ return seed.map(x=>({...x}));
 }
 export function storeRows<T>(key:string,rows:T[]):boolean{try{localStorage.setItem(key,JSON.stringify(rows));return true;}catch{return false;}}
 export function migrateProduct(v:unknown,index:number):Product|null{if(!Array.isArray(v)||v.length!==9)return null;const p={id:'legacy-p-'+index,ref:v[0],name:v[1],category:v[2],qty:v[3],min:v[4],unit:v[5],price:v[6],supplier:v[7],expiry:v[8]==='—'?'':v[8]};return isProduct(p)?p:null;}
