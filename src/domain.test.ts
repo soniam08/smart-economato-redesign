@@ -22,3 +22,30 @@ test('storage failures do not crash or report false persistence',()=>{
   assert.equal(storeRows('products',fallback),false);
  }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
 });
+
+test('a corrupt current record does not prevent legacy recovery',()=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const records:Record<string,string>={products:'{invalid',legacy:JSON.stringify([['INV-042','Pan','Despensa',5,2,'ud.',1,'Prov','—']])};
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>records[key]??null}});
+ try{
+  const recovered=readRows('products','legacy',productsSeed,isProduct,migrateProduct);
+  assert.equal(recovered.length,1);assert.equal(recovered[0].ref,'INV-042');assert.equal(recovered[0].qty,5);
+ }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+});
+test('a deliberately empty current inventory takes precedence over legacy records',()=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const records:Record<string,string>={products:'[]',legacy:JSON.stringify([['INV-042','Pan','Despensa',5,2,'ud.',1,'Prov','—']])};
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>records[key]??null}});
+ try{
+  assert.deepEqual(readRows('products','legacy',productsSeed,isProduct,migrateProduct),[]);
+ }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+});
+test('legacy recovery also works for recipes',()=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const records:Record<string,string>={recipes:'{broken',legacy:JSON.stringify([['Pan','Cocina',1,3,'Preparar',['Harina']]])};
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>records[key]??null}});
+ try{
+  const recovered=readRows('recipes','legacy',recipesSeed,isRecipe,migrateRecipe);
+  assert.equal(recovered.length,1);assert.equal(recovered[0].name,'Pan');assert.deepEqual(recovered[0].ingredients,['Harina']);
+ }finally{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage')}
+});
